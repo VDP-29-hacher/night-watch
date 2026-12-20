@@ -4,7 +4,7 @@
   "description": "Night Watch is a small team of AI agents that looks after a repository's vulnerable and outdated npm dependencies overnight. While you sleep, it finds risky packages, updates them one at a time, checks that tests and the SonarQube quality gate still pass, and opens a pull request only when everything is green. In the morning you get an honest report of what was fixed, what failed and why.",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test"
   },
   "keywords": [],
   "author": "",
