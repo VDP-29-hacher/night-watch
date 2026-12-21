@@ -1,4 +1,4 @@
-// Strict allowlist: only permitted command is npm test (via npmCmd)
+// Strict allowlist: only permitted command is npm test (via npmCmd adapter)
 function runTests(targetDir, npmCmd) {
   try {
     npmCmd('npm', ['test'], { cwd: targetDir });

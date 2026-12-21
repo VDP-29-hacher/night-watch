@@ -1,6 +1,19 @@
 const { execFile } = require('child_process');
 
-// Only allowed commands: 'npm audit --json' and 'npm outdated --json'. Always use these (never substitute or pass arbitrary args).
+// Strict command allowlist: only these exact commands may run.
+const ALLOWED_COMMANDS = [
+  ['npm', 'audit', '--json'],
+  ['npm', 'outdated', '--json'],
+];
+
+function assertAllowlisted(cmdArray) {
+  const joined = cmdArray.join(' ');
+  const allowed = ALLOWED_COMMANDS.some((allowedCmd) => allowedCmd.join(' ') === joined);
+  if (!allowed) {
+    throw new Error(`command not allowlisted: ${joined}`);
+  }
+}
+
 async function scanDependencies(targetDir, execJsonImpl) {
   const execJson = execJsonImpl || defaultExecJson;
   const audit = await execJson(['npm', 'audit', '--json'], targetDir);
@@ -9,6 +22,7 @@ async function scanDependencies(targetDir, execJsonImpl) {
 }
 
 function defaultExecJson(cmdArray, cwd) {
+  assertAllowlisted(cmdArray);
   return new Promise((resolve, reject) => {
     execFile(cmdArray[0], cmdArray.slice(1), { cwd }, (err, stdout, stderr) => {
       if (err) {
@@ -27,4 +41,4 @@ function defaultExecJson(cmdArray, cwd) {
   });
 }
 
-module.exports = { scanDependencies, defaultExecJson };
+module.exports = { scanDependencies, defaultExecJson, assertAllowlisted, ALLOWED_COMMANDS };
