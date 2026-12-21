@@ -1,41 +1,33 @@
 // src/workflow.js
 // Orchestrates the Night Watch workflow using Omega's workflow primitives.
-const { defineWorkflow, toolStep, decisionStep } = require('@future-agi/omega-core');
-const { Scout, Fixer, Verifier, Reporter } = require('./agents');
+// src/workflow.js
+// Orchestrates the Night Watch workflow for a single suggestion using Omega's workflow primitives.
+const { defineWorkflow, toolStep, decisionStep, agentStep, workflowEdge } = require('@future-agi/omega-core');
+const { Fixer, Verifier, Reporter } = require('./agents');
 
-// 1. Scout runs scan_dependencies.
-// 2. For each suggestion: Fixer -> Verifier (decision) -> branch:
-//    - If verdict true -> next suggestion
-//    - If false -> revert update, log failure
-// 3. Reporter posts summary.
-
+// This workflow expects a single queue item as input: suggestion
 const nightWatchWorkflow = defineWorkflow({
   name: 'night-watch',
-  description: 'Find, upgrade, verify risky dependencies nightly.',
-  description: 'Find, upgrade, verify risky dependencies nightly.',
+  description: 'Verify and report a single risky dependency update.',
+  inputs: {
+    suggestion: { type: 'object', description: 'A single dependency update suggestion' },
+  },
   steps: [
-    toolStep('scan', 'scan_dependencies'),     // Tool: scan deps
-    toolStep('scout', Scout, { arguments: { dependencyReport: '$scan' } }),
-    // Fan-out over suggestions
-    {
-      node: {
-        id: 'foreach-update',
-        kind: 'foreach',
-        source: '$scout.suggestions',
-        nodes: [
-          toolStep('fixer', Fixer, { arguments: { suggestion: '$item' } }),
-          toolStep('verifier', Verifier, { arguments: { updateResult: '$fixer.updateResult' } }),
-          decisionStep('verdict', { prompt: 'Accept update?', verdict: '$verifier.verdict' }),
-          // If verdict is false, revert
-          toolStep('revert', 'apply_update', {
-            arguments: { revert: true, suggestion: '$item' },
-            // only runs if decision is false
-            failOnError: false,
-          }),
-        ]
-      }
-    },
-    toolStep('report', Reporter, { arguments: { allResults: '$foreach-update.results' } })
+    agentStep('fixer', Fixer, { arguments: { suggestion: '$suggestion' } }),
+    agentStep('verifier', Verifier, { arguments: { updateResult: '$fixer.updateResult' } }),
+    decisionStep('verdict', { prompt: 'Accept update?', verdict: '$verifier.verdict' }),
+    // On accepted: open PR, run reporter
+    toolStep('open_pr', 'open_pr', { arguments: { suggestion: '$suggestion' } }),
+    // On rejected: revert update
+    toolStep('revert', 'apply_update', { arguments: { revert: true, suggestion: '$suggestion' }, failOnError: false }),
+    agentStep('report', Reporter, { arguments: { allResults: [{ verdict: '$verifier.verdict', details: '$verifier.details' }] } })
+  ],
+  edges: [
+    workflowEdge('verdict', 'open_pr', { kind: 'branch', condition: '$verdict === true' }),
+    workflowEdge('verdict', 'revert', { kind: 'branch', condition: '$verdict !== true' }),
+    // Both branches lead to final reporting
+    workflowEdge('open_pr', 'report'),
+    workflowEdge('revert', 'report')
   ]
 });
 
