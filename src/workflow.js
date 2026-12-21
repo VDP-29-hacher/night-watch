@@ -7,7 +7,8 @@ const { Fixer, Verifier, Reporter } = require('./agents');
 
 // This workflow expects a single queue item as input: suggestion
 const nightWatchWorkflow = defineWorkflow({
-  name: 'night-watch',
+  id: 'night-watch',
+  name: 'Night Watch',
   description: 'Verify and report a single risky dependency update.',
   inputs: {
     suggestion: { type: 'object', description: 'A single dependency update suggestion' },
@@ -23,9 +24,8 @@ const nightWatchWorkflow = defineWorkflow({
     agentStep('report', Reporter, { arguments: { allResults: [{ verdict: '$verifier.verdict', details: '$verifier.details' }] } })
   ],
   edges: [
-    workflowEdge('verdict', 'open_pr', { kind: 'branch', condition: '$verdict === true' }),
-    workflowEdge('verdict', 'revert', { kind: 'branch', condition: '$verdict !== true' }),
-    // Both branches lead to final reporting
+    workflowEdge('verdict', 'open_pr', { kind: 'branch', condition: { path: 'output.verdict', equals: true } }),
+    workflowEdge('verdict', 'revert', { kind: 'branch', condition: { path: 'output.verdict', equals: false } }),
     workflowEdge('open_pr', 'report'),
     workflowEdge('revert', 'report')
   ]

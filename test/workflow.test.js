@@ -3,9 +3,19 @@
 const { defineWorkflow, AgentWorkflowRunner } = require('@future-agi/omega-core');
 const { scriptedModel } = require('@future-agi/omega-core/testing');
 const { nightWatchWorkflow } = require('../src/workflow');
-const { Scout, Fixer, Verifier, Reporter } = require('../src/agents');
+const { Fixer, Verifier, Reporter } = require('../src/agents');
 const test = require('node:test');
 const assert = require('assert');
+
+// Turn functions for scriptedModel: one for each agent
+const turns = [
+  // Fixer reply
+  () => ({ updateResult: { apply_update: { applied: true }, run_tests: { pass: true } } }),
+  // Verifier reply
+  () => ({ verdict: true, details: { run_tests: { pass: true }, sonar_gate: { pass: true } } }),
+  // Reporter reply
+  () => ({ report: { updated: [{ verdict: true, details: { run_tests: { pass: true }, sonar_gate: { pass: true } } }], failed: [] } })
+];
 
 test('Night Watch workflow (smoke, single suggestion, green path)', async () => {
   // 1 dep update, all passes
