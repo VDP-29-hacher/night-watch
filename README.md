@@ -2,9 +2,9 @@
 
 Night Watch is a small team of AI agents that looks after a repository's
 vulnerable and outdated npm dependencies overnight. While you sleep, it finds
-risky packages, updates them one at a time, checks that tests and the
-SonarQube quality gate still pass, and opens a pull request only when
-everything is green. In the morning you get an honest report of what was
+risky packages, updates them one at a time, opens a pull request only after
+the tests pass, and keeps it open only if the SonarQube quality gate passes
+too; anything else is reverted. In the morning you get an honest report of what was
 fixed, what failed and why.
 
 Built with **Tirion** (Sonar's coding agent) and run on **Omega**
@@ -14,10 +14,16 @@ Built with **Tirion** (Sonar's coding agent) and run on **Omega**
 
 | Agent | Role |
 | --- | --- |
-| Scout | Runs `npm audit` and `npm outdated`, builds a work queue ordered by severity (critical, high, moderate, low, then outdated). |
-| Fixer | Picks the smallest version that fixes each advisory, creates a branch, updates the package, commits. |
-| Verifier | Runs the test suite and reads the SonarQube Cloud quality gate for the PR. Rejects and reverts anything that breaks. |
-| Reporter | Writes the morning report in `runs/` from the run log. |
+| Scout | A `scan_dependencies` tool step runs `npm audit` and `npm outdated` and builds a work queue ordered by severity (critical, high, moderate, low, then outdated). The Scout agent then says which packages come first and why. |
+| Fixer | The Fixer agent writes the pull request description; an `apply_update` tool step creates the `nightwatch/<pkg>-<version>` branch, installs the smallest fixing version and commits. |
+| Verifier | Tool steps run the tests, open the PR, poll the SonarQube Cloud quality gate and take the verdict in code (`src/verdict.js`). A rejected update is reverted: PR closed, branch deleted locally and on GitHub. The Verifier agent explains the verdict; it cannot change it. |
+| Reporter | Writes the morning report in `runs/`; the agent writes the opening paragraph, the tables come from the facts. |
+
+The model only writes and explains. Every decision that changes the
+repository is taken by a deterministic Omega `toolStep`, so a small local
+model (qwen2.5:3b on Ollama) can run all night without a quota. Each package
+is one run of the Omega workflow in `src/workflow.js`; `src/night.js` loops
+over the queue.
 
 Only the Fixer and Verifier change anything, and only on branches of the
 target repository. Night Watch never merges, never pushes to `main` and never
@@ -34,7 +40,7 @@ duplicated).
 
 ## Run log
 
-Every step is appended to `runs/<date>.jsonl` with an ISO 8601 timestamp, the
+Every step, plus a heartbeat every 10 minutes and at every rescan, is appended to `runs/<date>.jsonl` with an ISO 8601 timestamp, the
 agent, the package, the step and the result. The morning report is written to
 `runs/morning-report-<date>.md`.
 
@@ -72,10 +78,22 @@ again, and check in `runs/` that no finished package is processed twice.
 
 ## Tools used
 
-- Tirion: main coding tool for the whole project.
-- Omega: agent runtime.
+- Omega: agent runtime (workflows, agents, tools, checkpoints).
 - SonarQube Cloud: quality gate on this repository and on every PR the agents open.
-- Claude (Anthropic) helped draft the design and this README before the build.
+- Tirion (with GitHub Copilot's free plan, gpt-4.1) and an AI coding assistant wrote the code.
+  See "Who wrote what" below.
+
+## Who wrote what
+
+- **Tirion** wrote the project setup (`package.json`, licence, lockfile), the
+  state, log and queue modules, the allowlisted tools (`scan_dependencies`,
+  `npm`, `git`, `github`, `sonar_gate`, `version_choice`), the mock GitHub and
+  their first tests (commits from 290ac60 to dcc612f), and first drafts of the
+  agents and the workflow (1122da2 to 8eff627).
+- When the free Copilot quota kept blocking Tirion for hours, the rest was
+  written with another AI coding assistant, in the same style: the Omega
+  workflows, the verdict gate, the revert, the night loop with crash resume,
+  the morning report, changes to the tools and their tests (commit 35c660d).
 
 ## License
 

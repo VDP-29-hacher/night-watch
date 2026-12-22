@@ -1,21 +1,33 @@
 const { applyUpdate } = require('../../src/tools/apply_update');
+const { createFakeGit, createFakeNpm } = require('../helpers/fakes');
 const { describe, it } = require('node:test');
 const assert = require('assert');
 
 describe('applyUpdate', () => {
-  it('reuses or creates branch and commits', () => {
-    const actions = [];
-    const git = {
-      branchList: () => ['main', 'nightwatch/pkg-2.0.0'],
-      checkoutNew: (b) => actions.push(`new-branch:${b}`),
-      checkout: (b) => actions.push(`checkout:${b}`),
-      add: (what) => actions.push(`add:${what}`),
-      commit: (msg) => actions.push(`commit:${msg}`),
-    };
-    const npmCmd = (cmd, args, opts) => actions.push('npm:' + args.join(' '));
-    applyUpdate('.', 'pkg', '2.0.0', 'nightwatch/pkg-2.0.0', git, npmCmd);
-    assert(actions.includes('checkout:nightwatch/pkg-2.0.0'));
-    assert(actions.includes('npm:install pkg@2.0.0'));
-    assert(actions.includes('commit:Update pkg to 2.0.0'));
+  const target = { name: 'pkg', version: '2.0.0', branch: 'nightwatch/pkg-2.0.0', base: 'main' };
+
+  it('creates the branch from the base branch, installs and commits', async () => {
+    const git = createFakeGit();
+    const npm = createFakeNpm();
+    const res = await applyUpdate({ git, npm }, target);
+    assert.strictEqual(res.applied, true);
+    assert.strictEqual(res.reused, false);
+    assert.deepStrictEqual(git.ops.slice(0, 2), ['checkout main', 'checkout -b nightwatch/pkg-2.0.0']);
+    assert.deepStrictEqual(npm.calls.install, ['pkg@2.0.0']);
+    assert.ok(git.ops.includes('commit Night Watch: update pkg to 2.0.0'));
+  });
+
+  it('reuses an existing branch (idempotent after a crash)', async () => {
+    const git = createFakeGit(['main', 'nightwatch/pkg-2.0.0']);
+    const res = await applyUpdate({ git, npm: createFakeNpm() }, target);
+    assert.strictEqual(res.reused, true);
+    assert.ok(git.ops.includes('checkout nightwatch/pkg-2.0.0'));
+    assert.ok(!git.ops.some((op) => op.startsWith('checkout -b')));
+  });
+
+  it('returns applied: false with the error instead of throwing', async () => {
+    const res = await applyUpdate({ git: createFakeGit(), npm: createFakeNpm({ installFails: true }) }, target);
+    assert.strictEqual(res.applied, false);
+    assert.match(res.error, /ERESOLVE/);
   });
 });

@@ -2,8 +2,10 @@
   "name": "night-watch",
   "version": "1.0.0",
   "description": "Night Watch is a small team of AI agents that looks after a repository's vulnerable and outdated npm dependencies overnight. While you sleep, it finds risky packages, updates them one at a time, checks that tests and the SonarQube quality gate still pass, and opens a pull request only when everything is green. In the morning you get an honest report of what was fixed, what failed and why.",
-  "main": "index.js",
+  "main": "src/night.js",
   "scripts": {
+    "night": "node src/night.js",
+    "report": "node src/report.js",
     "test": "node --test"
   },
   "keywords": [],
@@ -13,5 +15,8 @@
     "@future-agi/omega-core": "^1.8.3",
     "@future-agi/omega-memory": "^1.8.3",
     "@future-agi/omega-sdk": "^1.8.3"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }

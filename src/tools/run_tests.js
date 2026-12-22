@@ -1,10 +1,10 @@
-// Strict allowlist: only permitted command is npm test (via npmCmd adapter)
-function runTests(targetDir, npmCmd) {
+// Strict allowlist: only permitted command is npm test (via the npm adapter).
+// A failing suite is a result ({ passed: false }), not an exception.
+async function runTests({ npm }) {
   try {
-    npmCmd('npm', ['test'], { cwd: targetDir });
-    return { success: true };
+    return await npm.test();
   } catch (e) {
-    return { success: false, error: e.message };
+    return { passed: false, outputTail: e.message };
   }
 }
 module.exports = { runTests };
