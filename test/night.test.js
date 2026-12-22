@@ -42,6 +42,10 @@ describe('night loop', () => {
     const items = ctx.store.all();
     assert.deepStrictEqual(items.map((it) => `${it.name}:${it.status}`).sort(), ['express:fixed', 'lodash:fixed', 'mkdirp:fixed', 'old-lib:skipped']);
     assert.ok(scans.count >= 4, `rescanned every 30 minutes (got ${scans.count})`);
+    for (const it of items.filter((i) => i.status === 'fixed')) {
+      assert.deepStrictEqual(it.backToBase, { ok: true }, `${it.name} went back to main after its PR`);
+    }
+    assert.strictEqual(ctx.git.current(), 'main', 'the target ends the night on the base branch');
 
     const lines = readLogLines(ctx.logFile);
     assert.strictEqual(lines[0].step, 'night_started');

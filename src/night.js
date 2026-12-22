@@ -94,6 +94,16 @@ const itemInput = (item) => ({
   reason: item.reason, advisoryText: (item.advisories || []).join(', ') || 'none (outdated only)',
 });
 
+async function backToBase({ git, npm, config }) {
+  try {
+    await git.checkout(config.baseBranch);
+    await npm.ci();
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+}
+
 async function processItem(ctx, item) {
   const { store, config, log } = ctx;
   const started = ctx.clock();
@@ -119,6 +129,9 @@ async function processItem(ctx, item) {
   if (facts.decide && facts.decide.accepted) {
     // The gate in code accepted the update; a missing explanation does not change that.
     patch = { status: 'fixed', prUrl: facts.open_pr.prUrl, verifierNote: note };
+    // The PR branch stays on GitHub; locally, go back to the base branch so later scans and
+    // updates start from it, not from this update's branch.
+    patch.backToBase = await backToBase(ctx);
   } else if (facts.decide) {
     patch = { status: 'failed', failReason: facts.decide.reason, verifierNote: note };
   } else {
