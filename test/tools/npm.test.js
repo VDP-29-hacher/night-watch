@@ -10,6 +10,10 @@ describe('npm allowlist', () => {
   });
   it('allows npm install <pkg>@<version>', () => {
     assert.doesNotThrow(() => assertNpmAllowlisted(['install', 'lodash@4.17.21']));
+    assert.doesNotThrow(() => assertNpmAllowlisted(['install', '@scope/pkg@1.2.3-beta.1']));
+    assert.throws(() => assertNpmAllowlisted(['install', 'lodash@^4.17.21']));
+    assert.throws(() => assertNpmAllowlisted(['install', 'lodash@latest']));
+    assert.throws(() => assertNpmAllowlisted(['install', 'https://evil.example/x.tgz@1.0.0']));
   });
   it('rejects arbitrary npm commands', () => {
     assert.throws(() => assertNpmAllowlisted(['exec', 'rm -rf /']));

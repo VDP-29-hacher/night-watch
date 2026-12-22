@@ -9,7 +9,15 @@ const ALLOWED_NPM_COMMANDS = [
   ['ci'],
 ];
 
-const INSTALL_SPEC = /^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*@\d+\.\d+\.\d+[\w.+-]*$/i;
+const PACKAGE_NAME = /^(?:@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/i;
+const EXACT_VERSION = /^\d+\.\d+\.\d+(?:[-+][\w.+-]*)?$/;
+
+// `<pkg>@<version>` with a valid package name and an exact version (no range, no tag).
+function isInstallSpec(spec) {
+  const at = String(spec).lastIndexOf('@');
+  if (at <= 0) return false;
+  return PACKAGE_NAME.test(spec.slice(0, at)) && EXACT_VERSION.test(spec.slice(at + 1));
+}
 
 function assertNpmAllowlisted(args) {
   if (!Array.isArray(args)) throw new Error('npm args must be an array');
@@ -17,7 +25,7 @@ function assertNpmAllowlisted(args) {
   const allowed = ALLOWED_NPM_COMMANDS.some((a) => a.join(' ') === joined);
   if (allowed) return;
   // allow npm install <pkg>@<version>
-  if (args.length === 2 && args[0] === 'install' && INSTALL_SPEC.test(String(args[1]))) {
+  if (args.length === 2 && args[0] === 'install' && isInstallSpec(args[1])) {
     return;
   }
   throw new Error(`npm command not allowlisted: npm ${joined}`);

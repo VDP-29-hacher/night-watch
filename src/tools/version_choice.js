@@ -1,6 +1,6 @@
 // Version choice: smallest fixing version, avoiding a major bump unless no minor/patch fixes it.
 function parseVersion(v) {
-  const parts = String(v).split('.').map((p) => parseInt(p, 10));
+  const parts = String(v).split('.').map((p) => Number.parseInt(p, 10));
   return { major: parts[0] || 0, minor: parts[1] || 0, patch: parts[2] || 0 };
 }
 
