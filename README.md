@@ -84,7 +84,7 @@ again, and check in `runs/` that no finished package is processed twice.
 
 - Omega: agent runtime (workflows, agents, tools, checkpoints).
 - SonarQube Cloud: quality gate on this repository and on every PR the agents open.
-- Tirion (with GitHub Copilot's free plan, gpt-4.1): the main coding agent.
+- Tirion (GitHub Copilot's free plan with gpt-4.1, then Nemotron 3 Ultra on OpenRouter's free tier): the main coding agent.
 - Claude Code (Anthropic): AI coding assistant used when the Copilot quota blocked Tirion.
   See "Who wrote what" below.
 
@@ -98,7 +98,12 @@ again, and check in `runs/` that no finished package is processed twice.
 - When the free Copilot quota kept blocking Tirion for hours, the rest was
   written with Claude Code, in the same style: the Omega
   workflows, the verdict gate, the revert, the night loop with crash resume,
-  the morning report, changes to the tools and their tests (commit 89eb08c).
+  the morning report, changes to the tools and their tests (commit 89eb08c), then the
+  SonarQube fixes and the return to the base branch (6cd059d, f0406fc).
+- **Tirion** came back on 2026-12-23, first on Copilot (until the rate limit again), then on
+  a free OpenRouter model (Nemotron 3 Ultra), with the brief in `TIRION_TASKS.md`: it wrote
+  the "Mistakes and limits" section of the morning report and `npm run status`, with their
+  tests (9977e4e, b3bea71), then fixed the four bugs found in review (fe46da0).
 
 ## License
 
