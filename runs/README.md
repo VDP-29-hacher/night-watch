@@ -10,3 +10,8 @@
   sleep on battery; the process resumed by itself each time. It also showed a bug, fixed in
   f0406fc: after a fix the target stayed on the update branch, so later rescans scanned the
   wrong branch.
+- `pull-the-plug-test/`: the disconnection test of 2026-12-23 02:04 UTC, run with
+  `plug-test.sh`. Night Watch was killed with SIGKILL right after `apply_update` of express
+  (minimist already fixed), then started again with the same command: the log shows
+  `resume_from_checkpoint` for express (no second `apply_update`), and every package has
+  exactly one `finish_item`.
