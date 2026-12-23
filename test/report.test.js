@@ -1,5 +1,5 @@
 const assert = require('assert');
-const { findPauses, makeMistakesSection, patchedRenderReport } = require('../src/report');
+const { findPauses, makeMistakesSection, renderReport } = require('../src/report');
 const { describe, it } = require('node:test');
 
 describe('findPauses', () => {
@@ -41,24 +41,50 @@ describe('makeMistakesSection', () => {
     assert.match(txt, /Verifier note for pkg1 says the PR was accepted/);
     assert.match(txt, /Failed revert for pkg2/);
   });
+
+  it('each line is a markdown bullet', () => {
+    const items = [
+      { name: 'pkg1', status: 'fixed', prUrl: 'u' }
+    ];
+    const txt = makeMistakesSection({ items, logLines: [] });
+    // Every content line should start with "- "
+    const lines = txt.split('\n').filter(l => l.trim() && !l.startsWith('##'));
+    for (const line of lines) {
+      assert.match(line.trim(), /^- /, `Line should be a markdown bullet: ${line}`);
+    }
+  });
 });
 
-describe('patchedRenderReport', () => {
-  it('inserts the Mistakes section after Skipped', () => {
-    // Minimal stub to check insertion point
-    function fakeRenderReport({night,items,intro,logFile,logLines}) {
-      return [
-        '# Night Watch', '',
-        '## Totals', '',
-        '| Fixed | Failed | Skipped | Not reached |',
-        '## Fixed', '',
-        '## Failed (reverted)', '',
-        '## Skipped, with open questions for you', '',
-        'End.'
-      ].join('\n');
-    }
-    // Provide required args for renderReport compatibility
-    const txt = patchedRenderReport({ night: {}, items: [], intro: '', logFile: '', logLines: [] }, fakeRenderReport);
+describe('renderReport', () => {
+  it('includes Mistakes and limits section after Skipped items', () => {
+    const night = { startedAt: '2026-12-22T22:00:00Z', endsAt: '2026-12-23T06:00:00Z' };
+    const items = [
+      { name: 'pkg1', status: 'skipped', severity: 'high', failReason: 'needs decision', current: '1.0', version: '2.0' },
+      { name: 'pkg2', status: 'fixed', severity: 'medium', prUrl: 'https://github.com/o/r/pull/1', current: '1.0', version: '2.0' }
+    ];
+    const logLines = [
+      { timestamp: '2026-12-22T22:00:00Z' },
+      { timestamp: '2026-12-22T22:20:00Z' }, // 20-min gap > 15
+    ];
+    const txt = renderReport({ night, items, intro: 'Intro text', logFile: 'test.jsonl', logLines });
+    
+    // Should have Mistakes and limits section
     assert.match(txt, /## Mistakes and limits/);
+    
+    // Should come after Skipped section items
+    const skippedIdx = txt.indexOf('## Skipped, with open questions for you');
+    const mistakesIdx = txt.indexOf('## Mistakes and limits');
+    const notReachedIdx = txt.indexOf('## Not reached');
+    assert.ok(skippedIdx !== -1, 'Skipped section should exist');
+    assert.ok(mistakesIdx !== -1, 'Mistakes section should exist');
+    assert.ok(mistakesIdx > skippedIdx, 'Mistakes section should come after Skipped section');
+    if (notReachedIdx !== -1) {
+      assert.ok(mistakesIdx < notReachedIdx, 'Mistakes section should come before Not reached section');
+    }
+    
+    // Should have bullet points in Mistakes section
+    const mistakesSection = txt.slice(mistakesIdx);
+    const bulletLines = mistakesSection.split('\n').filter(l => l.trim().startsWith('- '));
+    assert.ok(bulletLines.length >= 2, 'Should have bullet points for pause and open PR');
   });
 });

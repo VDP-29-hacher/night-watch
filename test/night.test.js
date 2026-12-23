@@ -4,10 +4,11 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 const { describe, it } = require('node:test');
-const { createNightContext, runNight, processItem } = require('../src/night');
+const { createNightContext, runNight, processItem, loadOrStartNight } = require('../src/night');
 const { writeJsonAtomic } = require('../src/state');
 const { readLogLines } = require('../src/log');
 const { buildQueue } = require('../src/queue');
+const { writeMorningReport } = require('../src/report');
 const { createFakeGit, createFakeNpm, createFakeGitHub, fakeSonar, fakeModel, tempConfig, AUDIT, OUTDATED, DEPS } = require('./helpers/fakes');
 
 function fakeClock(start = Date.parse('2026-12-22T22:00:00Z')) {
@@ -108,5 +109,69 @@ describe('night loop', () => {
     assert.strictEqual(npm.calls.test, 1, 'tests were not run again');
     assert.ok(logs.some((l) => l.step === 'resume_from_checkpoint'));
     assert.ok(git2.ops.includes('push nightwatch/lodash-4.17.21'));
+  });
+});
+
+describe('writeMorningReport', () => {
+  it('writes a report with Mistakes and limits after Skipped items', async () => {
+    const config = tempConfig({ nightHours: 2 });
+    const { ctx } = nightContext(config);
+    
+    // Set up night and logFile like runNight does
+    const { night } = await loadOrStartNight(config, Date.parse('2026-12-22T22:00:00Z'));
+    ctx.night = night;
+    const path = require('path');
+    ctx.logFile = path.join(config.runsDir, `${night.startedAt.slice(0, 10)}.jsonl`);
+    
+    // Ensure runs directory exists
+    const fs = require('fs');
+    fs.mkdirSync(config.runsDir, { recursive: true });
+    
+    // Add some items: one skipped, one fixed with PR
+    const { queue, skipped } = buildQueue(AUDIT, OUTDATED, DEPS);
+    const skippedItem = skipped.find(it => it.name === 'old-lib');
+    const fixedItem = queue.find(it => it.name === 'express');
+    
+    // addNew overrides status with its second argument, so add separately
+    await ctx.store.addNew([skippedItem], 'skipped');
+    await ctx.store.update(skippedItem.key, { failReason: 'needs decision' });
+    await ctx.store.addNew([fixedItem], 'fixed');
+    await ctx.store.update(fixedItem.key, { prUrl: 'https://github.com/o/r/pull/1' });
+    
+    // Add log lines with a pause > 15 minutes (write directly to preserve timestamps)
+    const logFile = ctx.logFile;
+    fs.writeFileSync(logFile,
+      JSON.stringify({ agent: 'Test', step: 'start', timestamp: '2026-12-22T22:00:00Z' }) + '\n' +
+      JSON.stringify({ agent: 'Test', step: 'pause', timestamp: '2026-12-22T22:20:00Z' }) + '\n' +
+      JSON.stringify({ agent: 'Test', step: 'resume', timestamp: '2026-12-22T22:25:00Z' }) + '\n'
+    );
+    
+    const reportFile = await writeMorningReport(ctx);
+    const report = fs.readFileSync(reportFile, 'utf8');
+    
+    // Verify Mistakes and limits section exists
+    assert.match(report, /## Mistakes and limits/);
+    
+    // Verify it comes after Skipped section items
+    const skippedIdx = report.indexOf('## Skipped, with open questions for you');
+    const mistakesIdx = report.indexOf('## Mistakes and limits');
+    const notReachedIdx = report.indexOf('## Not reached');
+    assert.ok(skippedIdx !== -1, 'Skipped section should exist');
+    assert.ok(mistakesIdx !== -1, 'Mistakes section should exist');
+    assert.ok(mistakesIdx > skippedIdx, 'Mistakes section should come after Skipped section');
+    if (notReachedIdx !== -1) {
+      assert.ok(mistakesIdx < notReachedIdx, 'Mistakes section should come before Not reached section');
+    }
+    
+    // Verify bullet points in Mistakes section
+    const mistakesSection = report.slice(mistakesIdx);
+    const bulletLines = mistakesSection.split('\n').filter(l => l.trim().startsWith('- '));
+    assert.ok(bulletLines.length >= 2, 'Should have bullet points for pause and open PR');
+    
+    // Verify pause is reported (gap between 22:00 and 22:20 = 20 min)
+    assert.match(report, /paused from 22:00 to 22:20/);
+    
+    // Verify open PR is reported
+    assert.match(report, /for express is open and waiting/);
   });
 });

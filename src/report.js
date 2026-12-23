@@ -39,8 +39,9 @@ function plainIntro(items) {
 function renderReport({ night, items, intro, logFile, logLines }) {
   const t = totals(items);
   const out = [];
+  const logLinesCount = Array.isArray(logLines) ? logLines.length : logLines;
   out.push(`# Night Watch morning report, ${night.startedAt.slice(0, 10)}`, '');
-  out.push(`Night: ${night.startedAt} to ${night.endsAt} (UTC). Run log: \`${path.basename(logFile)}\` (${logLines} lines).`, '');
+  out.push(`Night: ${night.startedAt} to ${night.endsAt} (UTC). Run log: \`${path.basename(logFile)}\` (${logLinesCount} lines).`, '');
   out.push(intro, '');
   out.push('## Totals', '', '| Fixed | Failed | Skipped | Not reached |', '| --- | --- | --- | --- |', `| ${t.fixed} | ${t.failed} | ${t.skipped} | ${t.notReached} |`, '');
 
@@ -69,6 +70,11 @@ function renderReport({ night, items, intro, logFile, logLines }) {
   for (const it of skipped) out.push(`- **${it.name}** (${it.severity}): ${it.failReason}`);
   out.push('');
 
+  // Mistakes and limits section
+  const logLinesArray = Array.isArray(logLines) ? logLines : [];
+  const mistakesSection = makeMistakesSection({ items, logLines: logLinesArray });
+  if (mistakesSection) out.push(mistakesSection);
+
   const notReached = items.filter((it) => it.status === 'queued' || it.status === 'in_progress');
   if (notReached.length > 0) {
     out.push('## Not reached before the end of the night', '');
@@ -95,7 +101,8 @@ async function writeMorningReport(ctx) {
   const items = ctx.store.all();
   const logFile = ctx.logFile || path.join(config.runsDir, `${night.startedAt.slice(0, 10)}.jsonl`);
   const intro = await writeIntro(ctx, items, night);
-  const markdown = renderReport({ night, items, intro, logFile, logLines: readLogLines(logFile).length });
+  const logLines = readLogLines(logFile);
+  const markdown = renderReport({ night, items, intro, logFile, logLines });
   await fs.promises.mkdir(config.runsDir, { recursive: true });
   const file = path.join(config.runsDir, `morning-report-${night.startedAt.slice(0, 10)}.md`);
   await fs.promises.writeFile(file, `${markdown}\n`);
@@ -161,16 +168,16 @@ function makeMistakesSection({ items, logLines }) {
   if (pauses.length) {
     pauses.forEach(p => {
       const st = p.start.slice(11, 16), en = p.end.slice(11, 16);
-      out.push(`Night Watch was paused from ${st} to ${en} UTC (${p.minutes} minutes).`);
+      out.push(`- Night Watch was paused from ${st} to ${en} UTC (${p.minutes} minutes).`);
     });
   } else {
-    out.push('No pause: a log line at least every 15 minutes.');
+    out.push('- No pause: a log line at least every 15 minutes.');
   }
   // 2. Open PRs
   const openPRs = (items || []).filter(it => it.status === 'fixed' && it.prUrl);
   if (openPRs.length) {
     openPRs.forEach(it => {
-      out.push(`Pull request for ${it.name} is open and waiting for a human review; Night Watch never merges.`);
+      out.push(`- Pull request for ${it.name} is open and waiting for a human review; Night Watch never merges.`);
     });
   }
   // 3. Verifier note PR mistake
@@ -178,37 +185,17 @@ function makeMistakesSection({ items, logLines }) {
     if (it.status === 'fixed' && it.verifierNote) {
       const m = it.verifierNote.match(/(?:accepted|approved|merged|reviewed)/i);
       if (m) {
-        out.push(`The Verifier note for ${it.name} says the PR was ${m[0].toLowerCase()}; it was not: it is open, waiting for your review.`);
+        out.push(`- The Verifier note for ${it.name} says the PR was ${m[0].toLowerCase()}; it was not: it is open, waiting for your review.`);
       }
     }
   });
   // 4. Failed reverts
   (items || []).forEach(it => {
     if (it.status === 'failed' && it.revert && it.revert.reverted === false) {
-      out.push(`Failed revert for ${it.name}: actions incomplete.`);
+      out.push(`- Failed revert for ${it.name}: actions incomplete.`);
     }
   });
   return out.length ? '## Mistakes and limits\n\n' + out.join('\n') + '\n' : '';
 }
 
-// Patch the report: insert after Skipped
-function patchedRenderReport(args, renderFn) {
-  const { night, items, intro, logFile, logLines } = args;
-  if (!night) night = {startedAt:'',endsAt:''};
-  const render = renderFn || renderReport;
-  let out = render({ night, items, intro, logFile, logLines });
-  // Insert the new section after Skipped
-  const marker = '## Skipped, with open questions for you\n';
-  const idx = out.indexOf(marker);
-  if (idx !== -1) {
-    const idx2 = out.indexOf('\n', idx + marker.length);
-    let pre = out.slice(0, idx2 + 1);
-    let post = out.slice(idx2 + 1);
-    out = pre + makeMistakesSection({ items, logLines: logLines || [] }) + post;
-  } else {
-    out = out + '\n' + makeMistakesSection({ items, logLines: logLines || [] });
-  }
-  return out;
-}
-
-module.exports = { writeMorningReport, renderReport, reportFacts, plainIntro, totals, findPauses, makeMistakesSection, patchedRenderReport };
+module.exports = { writeMorningReport, renderReport, reportFacts, plainIntro, totals, findPauses, makeMistakesSection };
