@@ -44,6 +44,9 @@ Every step, plus a heartbeat every 10 minutes and at every rescan, is appended t
 agent, the package, the step and the result. The morning report is written to
 `runs/morning-report-<date>.md`.
 
+The logs of the hackathon runs are in [`runs/`](runs/README.md): a 7-hour
+unattended run (2026-12-22 19:00 to 2026-12-23 02:00 UTC) and its morning report.
+
 ## Setup
 
 Requirements: Node.js 22.18+, git, a GitHub account, a SonarQube Cloud
@@ -93,7 +96,7 @@ again, and check in `runs/` that no finished package is processed twice.
 - When the free Copilot quota kept blocking Tirion for hours, the rest was
   written with another AI coding assistant, in the same style: the Omega
   workflows, the verdict gate, the revert, the night loop with crash resume,
-  the morning report, changes to the tools and their tests (commit 35c660d).
+  the morning report, changes to the tools and their tests (commit 89eb08c).
 
 ## License
 
