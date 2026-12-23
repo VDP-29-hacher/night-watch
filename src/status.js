@@ -35,6 +35,11 @@ async function run({ stateDir = 'state', runsDir = 'runs' } = {}) {
   }
 }
 
-if (require.main === module) run();
+if (require.main === module) {
+  Promise.resolve(run()).catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  });
+}
 
 module.exports = { run };

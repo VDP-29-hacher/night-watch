@@ -4,7 +4,7 @@
 set -u
 cd /root/night-watch
 say() { printf '\n\033[1;33m=== %s  %s ===\033[0m\n' "$(date -u +%H:%M:%S)" "$*"; }
-[ -d /root/night-watch-run-2/state ] || { echo "the clean run's state is not archived, stopping"; exit 1; }
+[[ -d /root/night-watch-run-2/state ]] || { echo "the clean run's state is not archived, stopping"; exit 1; }
 rm -rf state
 LOG=runs/$(date -u +%F).jsonl
 export NIGHT_HOURS=0.25 RESCAN_MINUTES=60

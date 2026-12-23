@@ -103,7 +103,9 @@ again, and check in `runs/` that no finished package is processed twice.
 - **Tirion** came back on 2026-12-23, first on Copilot (until the rate limit again), then on
   a free OpenRouter model (Nemotron 3 Ultra), with the brief in `TIRION_TASKS.md`: it wrote
   the "Mistakes and limits" section of the morning report and `npm run status`, with their
-  tests (9977e4e, b3bea71), then fixed the four bugs found in review (fe46da0).
+  tests (9977e4e, b3bea71), then fixed the four bugs found in review (fe46da0). When OpenRouter's free daily limit
+  stopped it, Claude Code fixed the three SonarQube findings in that new code (unhandled
+  promise in `src/status.js`, `Number.isNaN`, `[[` in the test script).
 
 ## License
 

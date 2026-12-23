@@ -149,7 +149,7 @@ function findPauses(logLines, minutes) {
     const prev = Date.parse(logLines[i-1].timestamp);
     const curr = Date.parse(logLines[i].timestamp);
     const gap = curr - prev;
-    if (!isNaN(prev) && !isNaN(curr) && gap > msGap) {
+    if (!Number.isNaN(prev) && !Number.isNaN(curr) && gap > msGap) {
       result.push({
         start: new Date(prev).toISOString(),
         end: new Date(curr).toISOString(),
