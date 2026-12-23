@@ -83,7 +83,8 @@ again, and check in `runs/` that no finished package is processed twice.
 
 - Omega: agent runtime (workflows, agents, tools, checkpoints).
 - SonarQube Cloud: quality gate on this repository and on every PR the agents open.
-- Tirion (with GitHub Copilot's free plan, gpt-4.1) and an AI coding assistant wrote the code.
+- Tirion (with GitHub Copilot's free plan, gpt-4.1): the main coding agent.
+- Claude Code (Anthropic): AI coding assistant used when the Copilot quota blocked Tirion.
   See "Who wrote what" below.
 
 ## Who wrote what
@@ -94,7 +95,7 @@ again, and check in `runs/` that no finished package is processed twice.
   their first tests (commits from 290ac60 to dcc612f), and first drafts of the
   agents and the workflow (1122da2 to 8eff627).
 - When the free Copilot quota kept blocking Tirion for hours, the rest was
-  written with another AI coding assistant, in the same style: the Omega
+  written with Claude Code, in the same style: the Omega
   workflows, the verdict gate, the revert, the night loop with crash resume,
   the morning report, changes to the tools and their tests (commit 89eb08c).
 
