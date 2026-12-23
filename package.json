@@ -6,7 +6,8 @@
   "scripts": {
     "night": "node src/night.js",
     "report": "node src/report.js",
-    "test": "node --test"
+    "test": "node --test",
+    "status": "node src/status.js"
   },
   "keywords": [],
   "author": "",

@@ -5,7 +5,7 @@ vulnerable and outdated npm dependencies overnight. While you sleep, it finds
 risky packages, updates them one at a time, opens a pull request only after
 the tests pass, and keeps it open only if the SonarQube quality gate passes
 too; anything else is reverted. In the morning you get an honest report of what was
-fixed, what failed and why.
+fixed, what failed and why—including a "Mistakes and limits" section showing pauses, open PRs, and report mistakes.
 
 Built with **Tirion** (Sonar's coding agent) and run on **Omega**
 (Future AGI's agent framework) for the WeMakeDevs Night Shift hackathon.
@@ -67,6 +67,7 @@ Clone the target repository next to this one and set `TARGET_REPO` and
 ```bash
 npm run night          # runs for NIGHT_HOURS, resumes automatically if a checkpoint exists
 npm run report         # writes the morning report from the latest run log
+npm run status         # prints current night status without starting a new night
 ```
 
 Pull-the-plug test: start `npm run night`, close the terminal mid-job, run it
